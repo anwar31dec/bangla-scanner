@@ -58,7 +58,7 @@ lib/
     export/        image pipeline, PDF builder, save service, share/save to device
     library/       document repository (folders, favourites, page rewrite), list, viewer, pages screen
     lock/          app lock controller (PIN, biometrics, background delay) and lock screen
-    ocr/           preprocessing, Tesseract/ML Kit engine, OCR screen
+    ocr/           preprocessing (deskew, upright, table rules), Tesseract/ML Kit engine, OCR screen
     id_card/       A4 layout for ID-1 / ID-3 cards, guided front/back screen
     settings/      settings model, repository (incl. PIN hash), screen
 packages/flutter_tesseract_ocr/   vendored + patched plugin (see below)
@@ -160,7 +160,33 @@ flutter run
 4. English-only OCR uses ML Kit, so `eng.traineddata` is only used for the
    "Both" (`ben+eng`) mode.
 
-To use the larger, more accurate `tessdata_best` models, replace the files:
+### What happens to a page before it is read
+
+`OcrPreprocessor` (pure Dart, background isolate) resizes the page, whitens the
+paper and takes out shadows, then (`PageAligner`):
+
+- **levels tilted lines** (projection profile, ±15°): Tesseract misreads one
+  Bangla character in nine at 3° and nearly all at 8°;
+- **stands the page upright**: on its side (lines run down the page) or on its
+  head. Top and bottom are told apart by the headline (matra) of Bangla
+  words, which makes the ink of a line start abruptly and fade out
+  gradually. English OCR (ML Kit) skips that step;
+- **erases the ruling lines** of tables and forms: Tesseract takes a ruled
+  table for a picture and returns nothing from it.
+
+The word boxes are mapped back onto the page as the user sees it
+(`PreparedImage.toPage`), so the searchable PDF's text layer still lines up.
+If Tesseract's mean word confidence is below 60, `PageOcr` reads the page a
+second time the other way up and keeps the better result.
+
+Every step is there because it lowers the error measured by the benchmark in
+[`tool/ocr_bench`](tool/ocr_bench/README.md): on its pages the character error
+fell from 27% to 2.4% and the table cells missed from 96% to 28%, with the
+same models.
+
+To use the larger, more accurate `tessdata_best` models (benchmark: 1.0%
+instead of 2.4%, for 11 MB instead of 0.86 MB and twice the time), replace
+the files:
 
 ```bash
 gzip -9 -c ben.traineddata > assets/tessdata/ben.traineddata.gz

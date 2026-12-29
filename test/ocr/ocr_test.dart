@@ -44,9 +44,7 @@ void main() {
       final out = OcrPreprocessor.process(fakeDocumentJpeg(width: 300, height: 400));
       final decoded = img.decodePng(out)!;
       expect(decoded.height, OcrPreprocessor.minEdge);
-      final px = decoded.getPixel(150, 150);
-      expect(px.r, px.g);
-      expect(px.g, px.b);
+      expect(decoded.numChannels, 1);
     });
 
     test('downscales huge images', () {
@@ -90,6 +88,19 @@ void main() {
       final normalized = page.normalized(1000, 500);
       expect(normalized.words.first, const OcrWord('আমার', left: 0.01, top: 0.02, right: 0.2, bottom: 0.12));
       expect(normalized.words.length, 5);
+    });
+
+    test('reports the mean confidence of the words', () {
+      // 93, 91, 90, 80 and 95; the blank word (10) does not count.
+      expect(HocrParser.parse(hocr).confidence, closeTo(89.8, 0.001));
+      expect(HocrParser.parse('').confidence, isNull);
+    });
+
+    test('maps boxes of a turned image back onto the page', () {
+      const page = RecognizedPage(text: 'x', words: [OcrWord('x', left: 0, top: 0, right: 100, bottom: 50)]);
+      // The image is the page turned upside down.
+      final upsideDown = page.normalized(1000, 500, toPage: (x, y) => (x: 1 - x / 1000, y: 1 - y / 500));
+      expect(upsideDown.words.single, const OcrWord('x', left: 0.9, top: 0.9, right: 1, bottom: 1));
     });
 
     test('word boxes survive a JSON round trip', () {
