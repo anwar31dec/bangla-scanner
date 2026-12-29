@@ -185,6 +185,70 @@ void main() {
     expect(await repo.isIntact(docs.firstWhere((d) => d.id == b.id)), isTrue);
   });
 
+  group('with a password', () {
+    const password = 'correct horse';
+
+    Matcher failsWith(AppErrorKind kind) => throwsA(isA<AppException>().having((e) => e.kind, 'kind', kind));
+
+    test('nothing of the content is readable without it', () async {
+      final a = await saveDoc('Alpha secret', ocr: OcrLanguage.both);
+      final pdf = File(p.join(repo.dirOf(a).path, 'document.pdf')).readAsBytesSync();
+      final zip = await backup.createBackup(password: password);
+
+      final raw = latin1.decode(zip.readAsBytesSync());
+      expect(raw, isNot(contains(BackupManifest.format)));
+      expect(raw, isNot(contains('Alpha secret')));
+      expect(raw, isNot(contains('Invoice')));
+      expect(raw, isNot(contains(latin1.decode(pdf.sublist(0, 64)))));
+      expect(raw, isNot(contains('JFIF')));
+
+      // Still a zip, with the WinZip AES layout other tools understand.
+      final archive = ZipDecoder().decodeBytes(zip.readAsBytesSync(), password: password);
+      expect(archive.find('library/${a.id}/document.pdf')!.readBytes(), pdf);
+    });
+
+    test('inspect and restore ask for the password and refuse a wrong one', () async {
+      final a = await saveDoc('Alpha', ocr: OcrLanguage.both);
+      final b = await saveDoc('Beta', format: SaveFormat.jpeg, pages: 3);
+      final zip = await backup.createBackup(password: password);
+      final zipCopy = File(p.join(root.path, 'kept.zip'))..writeAsBytesSync(zip.readAsBytesSync());
+      await repo.delete(a);
+      await repo.delete(b);
+
+      await expectLater(backup.inspect(zipCopy.path), failsWith(AppErrorKind.backupLocked));
+      await expectLater(backup.inspect(zipCopy.path, password: 'wrong horse'), failsWith(AppErrorKind.backupWrongPassword));
+      await expectLater(backup.restore(zipCopy.path), failsWith(AppErrorKind.backupLocked));
+      await expectLater(backup.restore(zipCopy.path, password: 'x'), failsWith(AppErrorKind.backupWrongPassword));
+      expect(await db.allDocuments(), isEmpty);
+      expect(paths.backupDir.listSync().whereType<Directory>(), isEmpty);
+
+      expect((await backup.inspect(zipCopy.path, password: password)).documents.length, 2);
+      final summary = await backup.restore(zipCopy.path, password: password);
+      expect(summary.added, 2);
+      final docs = await db.allDocuments();
+      for (final doc in docs) {
+        expect(await repo.isIntact(doc), isTrue, reason: doc.name);
+      }
+      expect((await repo.pagesOf(docs.firstWhere((d) => d.id == b.id))).length, 3);
+      expect((await repo.pageTextsOf(docs.firstWhere((d) => d.id == a.id))).first!.text, 'Invoice 1\nমোট টাকা ৫০০');
+    });
+
+    test('a Bangla password works, a short one is refused', () async {
+      await saveDoc('Alpha');
+      const bangla = 'আমার সোনার বাংলা';
+      final zip = await backup.createBackup(password: bangla);
+      expect((await backup.inspect(zip.path, password: bangla)).documents.length, 1);
+      await expectLater(backup.inspect(zip.path, password: 'আমার সোনার বাংল'), failsWith(AppErrorKind.backupWrongPassword));
+      expect(() => backup.createBackup(password: '1234567'), throwsArgumentError);
+    });
+
+    test('a password given for an unprotected backup does no harm', () async {
+      await saveDoc('Alpha');
+      final zip = await backup.createBackup();
+      expect((await backup.inspect(zip.path, password: password)).documents.length, 1);
+    });
+  });
+
   test('a zip that is not a backup is rejected', () async {
     final notZip = File(p.join(root.path, 'x.zip'))..writeAsStringSync('hello');
     expect(

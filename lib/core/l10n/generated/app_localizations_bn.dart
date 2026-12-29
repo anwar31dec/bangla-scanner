@@ -1090,6 +1090,42 @@ class AppLocalizationsBn extends AppLocalizations {
   String get backupInvalid => 'এটি বাংলা স্ক্যানারের ব্যাকআপ ফাইল নয়।';
 
   @override
+  String get backupProtectHint =>
+      'ব্যাকআপে এনআইডি বা অন্য ব্যক্তিগত কাগজ থাকলে পাসওয়ার্ড দেওয়া ভালো।';
+
+  @override
+  String get backupUnprotectedHint =>
+      'পাসওয়ার্ড না দিলে এই ফাইল যার হাতে যাবে সে-ই আপনার ডকুমেন্ট খুলতে পারবে।';
+
+  @override
+  String get backupPassword => 'ব্যাকআপ পাসওয়ার্ড';
+
+  @override
+  String get backupPasswordRepeat => 'পাসওয়ার্ড আবার লিখুন';
+
+  @override
+  String get backupPasswordWarning =>
+      'পাসওয়ার্ডটি লিখে রাখুন। এটি ছাড়া ব্যাকআপ রিস্টোর করা যাবে না, আর কেউ এটি উদ্ধার করে দিতে পারবে না।';
+
+  @override
+  String get backupPasswordTooShort => 'কমপক্ষে ৮ অক্ষর দিন';
+
+  @override
+  String get backupPasswordMismatch => 'পাসওয়ার্ড দুটি মিলছে না';
+
+  @override
+  String get backupEnterPassword => 'ব্যাকআপের পাসওয়ার্ড দিন';
+
+  @override
+  String get backupEnterPasswordBody => 'এই ব্যাকআপ পাসওয়ার্ড দিয়ে সুরক্ষিত।';
+
+  @override
+  String get backupLocked => 'এই ব্যাকআপ পাসওয়ার্ড দিয়ে সুরক্ষিত।';
+
+  @override
+  String get backupWrongPassword => 'পাসওয়ার্ড ভুল। আবার চেষ্টা করুন।';
+
+  @override
   String get signTool => 'সই';
 
   @override

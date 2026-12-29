@@ -16,6 +16,12 @@ enum AppErrorKind {
 
   /// The chosen file is not a backup made by this app.
   invalidBackup,
+
+  /// The backup is protected and no password was given.
+  backupLocked,
+
+  /// The password does not open the backup.
+  backupWrongPassword,
   generic,
 }
 
@@ -52,6 +58,8 @@ class AppException implements Exception {
         AppErrorKind.ocrFailed => l10n.ocrFailed,
         AppErrorKind.pdfLocked => l10n.errorPdfLocked,
         AppErrorKind.invalidBackup => l10n.backupInvalid,
+        AppErrorKind.backupLocked => l10n.backupLocked,
+        AppErrorKind.backupWrongPassword => l10n.backupWrongPassword,
         AppErrorKind.generic => l10n.errorGeneric,
       };
 

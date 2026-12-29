@@ -1838,6 +1838,72 @@ abstract class AppLocalizations {
   /// **'This is not a Bangla Scanner backup file.'**
   String get backupInvalid;
 
+  /// No description provided for @backupProtectHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Recommended if the backup holds ID cards or other private papers.'**
+  String get backupProtectHint;
+
+  /// No description provided for @backupUnprotectedHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Without a password, anyone who gets this file can open your documents.'**
+  String get backupUnprotectedHint;
+
+  /// No description provided for @backupPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup password'**
+  String get backupPassword;
+
+  /// No description provided for @backupPasswordRepeat.
+  ///
+  /// In en, this message translates to:
+  /// **'Repeat the password'**
+  String get backupPasswordRepeat;
+
+  /// No description provided for @backupPasswordWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'Write it down. Without this password the backup cannot be restored, and nobody can recover it.'**
+  String get backupPasswordWarning;
+
+  /// No description provided for @backupPasswordTooShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Use at least 8 characters'**
+  String get backupPasswordTooShort;
+
+  /// No description provided for @backupPasswordMismatch.
+  ///
+  /// In en, this message translates to:
+  /// **'The two passwords are not the same'**
+  String get backupPasswordMismatch;
+
+  /// No description provided for @backupEnterPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the backup password'**
+  String get backupEnterPassword;
+
+  /// No description provided for @backupEnterPasswordBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This backup is protected with a password.'**
+  String get backupEnterPasswordBody;
+
+  /// No description provided for @backupLocked.
+  ///
+  /// In en, this message translates to:
+  /// **'This backup is protected with a password.'**
+  String get backupLocked;
+
+  /// No description provided for @backupWrongPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Wrong password. Try again.'**
+  String get backupWrongPassword;
+
   /// No description provided for @signTool.
   ///
   /// In en, this message translates to:

@@ -99,19 +99,29 @@ class _TextInputDialogState extends State<_TextInputDialog> {
   }
 }
 
-/// Asks for a password (PDF protection). Returns null when cancelled.
-Future<String?> showPasswordDialog(BuildContext context, {required String title, String? body, int minLength = 1}) {
+/// Asks for a password (PDF protection, or a backup with its own [label]).
+/// Returns null when cancelled.
+Future<String?> showPasswordDialog(
+  BuildContext context, {
+  required String title,
+  String? body,
+  String? label,
+  int minLength = 1,
+}) {
   return showDialog<String>(
     context: context,
-    builder: (context) => _PasswordDialog(title: title, body: body, minLength: minLength),
+    builder: (context) => _PasswordDialog(title: title, body: body, label: label, minLength: minLength),
   );
 }
 
 class _PasswordDialog extends StatefulWidget {
-  const _PasswordDialog({required this.title, this.body, required this.minLength});
+  const _PasswordDialog({required this.title, this.body, this.label, required this.minLength});
 
   final String title;
   final String? body;
+
+  /// Label of the field; "PDF password" when null.
+  final String? label;
   final int minLength;
 
   @override
@@ -153,7 +163,7 @@ class _PasswordDialogState extends State<_PasswordDialog> {
             autofocus: true,
             obscureText: !_show,
             decoration: InputDecoration(
-              labelText: l10n.pdfPassword,
+              labelText: widget.label ?? l10n.pdfPassword,
               errorText: _error,
               prefixIcon: const Icon(Icons.key_outlined),
               suffixIcon: IconButton(

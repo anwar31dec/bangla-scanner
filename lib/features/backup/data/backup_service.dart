@@ -35,6 +35,16 @@ class RestoreSummary {
 /// rows are touched on the main isolate. Page JPEGs and PDFs are stored
 /// uncompressed in the zip (they are compressed already), which keeps a
 /// backup of hundreds of pages fast.
+///
+/// With a password the zip is encrypted the WinZip way (AES-256 per entry,
+/// key from PBKDF2-HMAC-SHA1, authenticated with HMAC-SHA1), so it still
+/// opens in 7-Zip, WinZip or the macOS Archive Utility with that password.
+/// The content of every entry is unreadable without it: the manifest
+/// (document names, recognized text), the pages and the PDFs. The names of
+/// the entries stay visible, as in every encrypted zip; they are only
+/// random document ids and `page_001.jpg`. The key derivation is fast
+/// (1000 rounds, fixed by the format), so the protection is only as good
+/// as the password is long: see [minPasswordLength].
 class BackupService {
   BackupService(this._db, this._paths, {required this.appVersion});
 
@@ -49,9 +59,16 @@ class BackupService {
     return 'BanglaScanner-Backup-${two(now.day)}-${two(now.month)}-${now.year}-${two(now.hour)}-${two(now.minute)}.zip';
   }
 
+  /// Shortest password accepted for a protected backup.
+  static const minPasswordLength = 8;
+
   /// Writes a backup of every document into [AppPaths.backupDir] and returns
-  /// the zip. [onProgress] counts documents.
-  Future<File> createBackup({ProgressReporter? onProgress}) async {
+  /// the zip, encrypted when a [password] is given. [onProgress] counts
+  /// documents.
+  Future<File> createBackup({String? password, ProgressReporter? onProgress}) async {
+    if (password != null && password.length < minPasswordLength) {
+      throw ArgumentError.value(password.length, 'password', 'shorter than $minPasswordLength');
+    }
     final docs = await _db.allDocuments();
     final folders = await _db.allFolders();
 
@@ -111,7 +128,7 @@ class BackupService {
     try {
       onProgress?.call(0, included.length);
       await _runWithProgress(
-        _ZipJob(zip.path, entries, jsonEncode(manifest.toJson())),
+        _ZipJob(zip.path, entries, jsonEncode(manifest.toJson()), password),
         _writeZip,
         // Progress arrives per file; show it per document.
         (filesDone) =>
@@ -128,11 +145,15 @@ class BackupService {
   }
 
   /// Reads the manifest of a backup without unpacking it. Throws
-  /// [AppErrorKind.invalidBackup] for anything that is not our zip.
-  Future<BackupManifest> inspect(String zipPath) async {
+  /// [AppErrorKind.invalidBackup] for anything that is not our zip,
+  /// [AppErrorKind.backupLocked] for a protected backup when no [password]
+  /// is given and [AppErrorKind.backupWrongPassword] when it does not fit.
+  Future<BackupManifest> inspect(String zipPath, {String? password}) async {
     try {
-      final json = await Isolate.run(() => _readManifest(zipPath));
+      final json = await Isolate.run(() => _readManifest(zipPath, password));
       return BackupManifest.fromJson(jsonDecode(json) as Map<String, Object?>);
+    } on _PasswordProblem {
+      throw AppException(password == null ? AppErrorKind.backupLocked : AppErrorKind.backupWrongPassword);
     } on FormatException catch (e) {
       // Includes ArchiveException: a file that is not a zip at all.
       throw AppException(AppErrorKind.invalidBackup, e);
@@ -143,9 +164,10 @@ class BackupService {
 
   /// Adds the documents and folders of the backup at [zipPath] that the
   /// library does not have yet. Existing documents (same id) are kept as
-  /// they are. [onProgress] counts documents.
-  Future<RestoreSummary> restore(String zipPath, {ProgressReporter? onProgress}) async {
-    final manifest = await inspect(zipPath);
+  /// they are. [onProgress] counts documents. A protected backup needs its
+  /// [password] (see [inspect] for the errors).
+  Future<RestoreSummary> restore(String zipPath, {String? password, ProgressReporter? onProgress}) async {
+    final manifest = await inspect(zipPath, password: password);
     final staging = Directory(p.join(_paths.backupDir.path, 'restore_${DateTime.now().microsecondsSinceEpoch}'));
     try {
       await staging.create(recursive: true);
@@ -159,7 +181,7 @@ class BackupService {
 
       // Unpack only what will be added.
       final wanted = {for (final d in toAdd) d.zipFolder};
-      await _runWithProgress(_UnzipJob(zipPath, staging.path, wanted.toList()), _extract, (filesDone) {});
+      await _runWithProgress(_UnzipJob(zipPath, staging.path, wanted.toList(), password), _extract, (filesDone) {});
 
       // Folders first so documents can point at them.
       final knownFolders = {for (final f in await _db.allFolders()) f.id};
@@ -267,7 +289,7 @@ class BackupService {
 
   static Future<void> _writeZip(Object jobArg, SendPort progress) async {
     final job = jobArg as _ZipJob;
-    final encoder = ZipFileEncoder()..create(job.zipPath, level: ZipFileEncoder.store);
+    final encoder = ZipFileEncoder(password: job.password)..create(job.zipPath, level: ZipFileEncoder.store);
     try {
       encoder.addArchiveFile(ArchiveFile.string(BackupManifest.fileName, job.manifestJson));
       for (var i = 0; i < job.entries.length; i++) {
@@ -280,15 +302,21 @@ class BackupService {
     }
   }
 
-  static String _readManifest(String zipPath) {
+  static String _readManifest(String zipPath, String? password) {
     final input = InputFileStream(zipPath);
     try {
-      final archive = ZipDecoder().decodeStream(input);
+      final archive = ZipDecoder().decodeStream(input, password: password);
       final file = archive.find(BackupManifest.fileName);
       if (file == null || !file.isFile) throw const FormatException('No manifest');
       final bytes = file.readBytes();
       if (bytes == null) throw const FormatException('Empty manifest');
       return utf8.decode(bytes);
+    } on ArchivePasswordException {
+      throw const _PasswordProblem();
+    } on ArchiveMacException {
+      // The two check bytes of the format let one wrong password in 65536
+      // through; the content then fails its checksum.
+      throw const _PasswordProblem();
     } finally {
       input.closeSync();
     }
@@ -298,7 +326,7 @@ class BackupService {
     final job = jobArg as _UnzipJob;
     final input = InputFileStream(job.zipPath);
     try {
-      final archive = ZipDecoder().decodeStream(input);
+      final archive = ZipDecoder().decodeStream(input, password: job.password);
       final wanted = job.folders.toSet();
       var done = 0;
       for (final entry in archive) {
@@ -336,17 +364,25 @@ class _ZipEntry {
 }
 
 class _ZipJob {
-  const _ZipJob(this.zipPath, this.entries, this.manifestJson);
+  const _ZipJob(this.zipPath, this.entries, this.manifestJson, this.password);
   final String zipPath;
   final List<_ZipEntry> entries;
   final String manifestJson;
+  final String? password;
 }
 
 class _UnzipJob {
-  const _UnzipJob(this.zipPath, this.outDir, this.folders);
+  const _UnzipJob(this.zipPath, this.outDir, this.folders, this.password);
   final String zipPath;
   final String outDir;
   final List<String> folders;
+  final String? password;
+}
+
+/// The backup is encrypted and the password is missing or wrong. A plain
+/// marker that crosses the isolate boundary.
+class _PasswordProblem implements Exception {
+  const _PasswordProblem();
 }
 
 class _IsolateError {

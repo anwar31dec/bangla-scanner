@@ -28,7 +28,7 @@ without an internet connection.
 | Searchable PDF | Save sheet switch (default in Settings): the text is recognized while saving and drawn invisibly over each page (Hind Siliguri subset embedded for Bangla + Latin), and stored for the library search. Text follows its page when pages are reordered or removed; re-saving an edited document drops it (pages changed) |
 | ID card mode | Document type: NID / smart card (ID-1, 85.6 × 53.98 mm, front and back) or passport (ID-3, 125 × 88 mm, photo page plus an optional second page), placed on one A4 page at real size |
 | App lock | PIN (4–8 digits, stored as a salted hash) with optional fingerprint / face unlock (`local_auth`); locks on launch and after 0 / 1 / 5 minutes in the background |
-| Backup & restore | Settings → Backup: the whole library (documents, folders, favourites) as one `.zip` to Downloads / Files or the share sheet; restore adds everything the library does not have yet (see below) |
+| Backup & restore | Settings → Backup: the whole library (documents, folders, favourites) as one `.zip`, optionally **password-protected (AES-256)**, to Downloads / Files or the share sheet; restore adds everything the library does not have yet (see below) |
 | Receive files | Appears in the Android share sheet and "Open with" for images and PDFs (WhatsApp, Gmail, file managers) and as "Copy to Bangla Scanner" on iOS; the files open straight in the editor. Home screen **quick actions** (long-press the icon) for Scan and Flash Scan (`quick_actions`) |
 | Settings | Language, theme, default format, quality and PDF page size, default OCR language, app lock, backup |
 
@@ -232,6 +232,29 @@ untouched, everything else is unpacked into a staging folder, checked
 (pages or PDF present, entry names may not leave `library/`) and moved into
 place. Folders are restored by id, so a document keeps its folder. The PIN
 and settings are not part of the backup.
+
+### Backup password
+
+"Create backup" asks whether to protect the backup (off by default: a
+forgotten password means a lost backup, and nobody can recover it). With a
+password of at least 8 characters the zip is encrypted with the WinZip AES
+scheme (AES-256 per entry, key from PBKDF2-HMAC-SHA1, HMAC-SHA1
+authentication), written by the `archive` package (4.8+). It stays a normal
+`.zip` that 7-Zip, WinZip and the macOS Archive Utility open with the
+password.
+
+- Encrypted: the content of every entry, so the manifest (document names,
+  recognized text), the pages and the PDFs.
+- Not encrypted: the entry names (`library/<random id>/pages/page_001.jpg`),
+  the number of files and their sizes, as in every encrypted zip.
+- The format fixes the key derivation at 1000 rounds, which is fast to try
+  offline. The protection is as good as the password is long; a short PIN
+  would not be enough, hence the minimum length.
+
+On restore, a protected backup asks for its password (`AppErrorKind
+.backupLocked`, `.backupWrongPassword`) before anything is unpacked.
+Encryption runs in the backup isolate at about 40 MB/s on a desktop CPU
+(a plain backup is ten times faster).
 
 ## OCR pipeline
 

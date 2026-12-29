@@ -1094,6 +1094,43 @@ class AppLocalizationsEn extends AppLocalizations {
   String get backupInvalid => 'This is not a Bangla Scanner backup file.';
 
   @override
+  String get backupProtectHint =>
+      'Recommended if the backup holds ID cards or other private papers.';
+
+  @override
+  String get backupUnprotectedHint =>
+      'Without a password, anyone who gets this file can open your documents.';
+
+  @override
+  String get backupPassword => 'Backup password';
+
+  @override
+  String get backupPasswordRepeat => 'Repeat the password';
+
+  @override
+  String get backupPasswordWarning =>
+      'Write it down. Without this password the backup cannot be restored, and nobody can recover it.';
+
+  @override
+  String get backupPasswordTooShort => 'Use at least 8 characters';
+
+  @override
+  String get backupPasswordMismatch => 'The two passwords are not the same';
+
+  @override
+  String get backupEnterPassword => 'Enter the backup password';
+
+  @override
+  String get backupEnterPasswordBody =>
+      'This backup is protected with a password.';
+
+  @override
+  String get backupLocked => 'This backup is protected with a password.';
+
+  @override
+  String get backupWrongPassword => 'Wrong password. Try again.';
+
+  @override
   String get signTool => 'Sign';
 
   @override

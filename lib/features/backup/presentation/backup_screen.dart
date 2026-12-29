@@ -6,11 +6,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/l10n/l10n.dart';
 import '../../../core/permissions/permission_service.dart';
+import '../../../core/utils/app_exception.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/dialogs.dart';
 import '../../../core/widgets/progress_dialog.dart';
 import '../../export/data/share_service.dart';
 import '../../library/application/library_providers.dart';
+import '../data/backup_manifest.dart';
 import '../data/backup_service.dart';
 
 /// Settings → Backup & restore: export the library as a zip to Downloads /
@@ -32,6 +34,8 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
       showSnack(context, l10n.backupEmpty);
       return;
     }
+    final options = await showDialog<_BackupOptions>(context: context, builder: (context) => const _BackupOptionsDialog());
+    if (options == null || !mounted) return;
     setState(() => _busy = true);
     try {
       final service = await ref.read(backupServiceProvider.future);
@@ -40,7 +44,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
         context,
         message: l10n.backupCreating,
         progressText: l10n.backupProgress,
-        task: (report) => service.createBackup(onProgress: report),
+        task: (report) => service.createBackup(password: options.password, onProgress: report),
       );
       if (!mounted) return;
       await _offerBackup(zip);
@@ -114,7 +118,26 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
       if (path == null || !mounted) return;
 
       final service = await ref.read(backupServiceProvider.future);
-      final manifest = await service.inspect(path);
+      // A protected backup: ask for its password until it fits.
+      String? password;
+      late final BackupManifest manifest;
+      while (true) {
+        try {
+          manifest = await service.inspect(path, password: password);
+          break;
+        } on AppException catch (e) {
+          if (e.kind != AppErrorKind.backupLocked && e.kind != AppErrorKind.backupWrongPassword) rethrow;
+          if (!mounted) return;
+          if (e.kind == AppErrorKind.backupWrongPassword) showError(context, e);
+          password = await showPasswordDialog(
+            context,
+            title: l10n.backupEnterPassword,
+            body: l10n.backupEnterPasswordBody,
+            label: l10n.backupPassword,
+          );
+          if (password == null) return;
+        }
+      }
       if (!mounted) return;
       final ok = await showConfirmDialog(
         context,
@@ -131,7 +154,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
         context,
         message: l10n.backupRestoring,
         progressText: l10n.backupProgress,
-        task: (report) => service.restore(path, onProgress: report),
+        task: (report) => service.restore(path, password: password, onProgress: report),
       );
       if (!mounted) return;
       // Restored thumbnails may reuse paths of documents deleted earlier.
@@ -190,6 +213,114 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// What the user chose before a backup is made.
+class _BackupOptions {
+  const _BackupOptions(this.password);
+
+  /// Null for a backup anyone can open.
+  final String? password;
+}
+
+/// Asks whether the backup should be protected, and for its password
+/// (twice: a typo would lock the user out of their own backup).
+class _BackupOptionsDialog extends StatefulWidget {
+  const _BackupOptionsDialog();
+
+  @override
+  State<_BackupOptionsDialog> createState() => _BackupOptionsDialogState();
+}
+
+class _BackupOptionsDialogState extends State<_BackupOptionsDialog> {
+  final _password = TextEditingController();
+  final _repeat = TextEditingController();
+  bool _protect = false;
+  bool _show = false;
+  String? _passwordError;
+  String? _repeatError;
+
+  @override
+  void dispose() {
+    _password.dispose();
+    _repeat.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    if (!_protect) {
+      Navigator.pop(context, const _BackupOptions(null));
+      return;
+    }
+    final l10n = context.l10n;
+    final password = _password.text;
+    setState(() {
+      _passwordError = password.length < BackupService.minPasswordLength ? l10n.backupPasswordTooShort : null;
+      _repeatError = _repeat.text != password ? l10n.backupPasswordMismatch : null;
+    });
+    if (_passwordError != null || _repeatError != null) return;
+    Navigator.pop(context, _BackupOptions(password));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+    final toggle = IconButton(
+      icon: Icon(_show ? Icons.visibility_off_outlined : Icons.visibility_outlined),
+      onPressed: () => setState(() => _show = !_show),
+    );
+    return AlertDialog(
+      title: Text(l10n.backupCreate),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(l10n.protectWithPassword),
+              subtitle: Text(_protect ? l10n.backupProtectHint : l10n.backupUnprotectedHint),
+              value: _protect,
+              onChanged: (value) => setState(() => _protect = value),
+            ),
+            if (_protect) ...[
+              const SizedBox(height: 8),
+              TextField(
+                controller: _password,
+                autofocus: true,
+                obscureText: !_show,
+                textInputAction: TextInputAction.next,
+                decoration: InputDecoration(
+                  labelText: l10n.backupPassword,
+                  errorText: _passwordError,
+                  prefixIcon: const Icon(Icons.key_outlined),
+                  suffixIcon: toggle,
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _repeat,
+                obscureText: !_show,
+                decoration: InputDecoration(
+                  labelText: l10n.backupPasswordRepeat,
+                  errorText: _repeatError,
+                  prefixIcon: const Icon(Icons.key_outlined),
+                ),
+                onSubmitted: (_) => _submit(),
+              ),
+              const SizedBox(height: 12),
+              Text(l10n.backupPasswordWarning, style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.error)),
+            ],
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: Text(l10n.cancel)),
+        FilledButton(onPressed: _submit, child: Text(l10n.backupCreate)),
+      ],
     );
   }
 }
