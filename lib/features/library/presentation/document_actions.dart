@@ -83,21 +83,27 @@ class DocumentActions {
     }
   }
 
-  /// Asks for confirmation, then deletes. Returns true when deleted.
-  static Future<bool> delete(BuildContext context, WidgetRef ref, DocumentRow doc) async {
+  /// Moves [doc] to the trash. Returns true when it was moved.
+  static Future<bool> delete(BuildContext context, WidgetRef ref, DocumentRow doc) => deleteMany(context, ref, [doc]);
+
+  /// Moves [docs] to the trash and offers to undo it. There is no question
+  /// first: nothing is lost until the trash is emptied or 30 days pass.
+  /// Returns true when they were moved.
+  static Future<bool> deleteMany(BuildContext context, WidgetRef ref, List<DocumentRow> docs) async {
+    if (docs.isEmpty) return false;
     final l10n = context.l10n;
-    final ok = await showConfirmDialog(
-      context,
-      title: l10n.deleteDocTitle,
-      body: l10n.deleteDocBody(doc.name),
-      confirmLabel: l10n.delete,
-      destructive: true,
-    );
-    if (!ok) return false;
+    // The screen may close right after (the document viewer does).
+    final messenger = ScaffoldMessenger.of(context);
     try {
       final repo = await ref.read(documentRepositoryProvider.future);
-      await repo.delete(doc);
-      if (context.mounted) showSnack(context, l10n.deleted);
+      await repo.moveToTrash(docs);
+      final ids = [for (final d in docs) d.id];
+      showSnackOn(
+        messenger,
+        docs.length == 1 ? l10n.movedToTrash : l10n.movedToTrashCount(docs.length),
+        actionLabel: l10n.undoDelete,
+        onAction: () => repo.restoreFromTrash(ids),
+      );
       return true;
     } catch (e) {
       if (context.mounted) showError(context, e);
@@ -105,28 +111,55 @@ class DocumentActions {
     }
   }
 
-  /// Deletes several documents after one confirmation. Returns true when
-  /// they were deleted.
-  static Future<bool> deleteMany(BuildContext context, WidgetRef ref, List<DocumentRow> docs) async {
-    if (docs.isEmpty) return false;
-    if (docs.length == 1) return delete(context, ref, docs.first);
+  /// Puts a trashed document back into the library.
+  static Future<void> restoreFromTrash(BuildContext context, WidgetRef ref, DocumentRow doc) async {
+    final l10n = context.l10n;
+    try {
+      final repo = await ref.read(documentRepositoryProvider.future);
+      await repo.restoreFromTrash([doc.id]);
+      if (context.mounted) showSnack(context, l10n.trashRestored);
+    } catch (e) {
+      if (context.mounted) showError(context, e);
+    }
+  }
+
+  /// Asks for confirmation, then deletes a trashed document for good.
+  static Future<void> deleteForever(BuildContext context, WidgetRef ref, DocumentRow doc) async {
     final l10n = context.l10n;
     final ok = await showConfirmDialog(
       context,
-      title: l10n.deleteSelectedTitle(docs.length),
-      body: l10n.deleteSelectedBody,
-      confirmLabel: l10n.delete,
+      title: l10n.deleteDocTitle,
+      body: l10n.deleteDocBody(doc.name),
+      confirmLabel: l10n.deleteForever,
       destructive: true,
     );
-    if (!ok) return false;
+    if (!ok) return;
     try {
       final repo = await ref.read(documentRepositoryProvider.future);
-      await repo.deleteAll(docs);
-      if (context.mounted) showSnack(context, l10n.deletedCount(docs.length));
-      return true;
+      await repo.delete(doc);
+      if (context.mounted) showSnack(context, l10n.deleted);
     } catch (e) {
       if (context.mounted) showError(context, e);
-      return false;
+    }
+  }
+
+  /// Asks for confirmation, then deletes everything in the trash for good.
+  static Future<void> emptyTrash(BuildContext context, WidgetRef ref, int count) async {
+    final l10n = context.l10n;
+    final ok = await showConfirmDialog(
+      context,
+      title: l10n.emptyTrashTitle,
+      body: l10n.emptyTrashBody(count),
+      confirmLabel: l10n.emptyTrash,
+      destructive: true,
+    );
+    if (!ok) return;
+    try {
+      final repo = await ref.read(documentRepositoryProvider.future);
+      await repo.emptyTrash();
+      if (context.mounted) showSnack(context, l10n.trashEmptied);
+    } catch (e) {
+      if (context.mounted) showError(context, e);
     }
   }
 

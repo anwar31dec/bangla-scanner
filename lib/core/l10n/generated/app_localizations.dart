@@ -710,6 +710,84 @@ abstract class AppLocalizations {
   /// **'Document deleted'**
   String get deleted;
 
+  /// No description provided for @trashTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Trash'**
+  String get trashTitle;
+
+  /// No description provided for @movedToTrash.
+  ///
+  /// In en, this message translates to:
+  /// **'Moved to trash'**
+  String get movedToTrash;
+
+  /// No description provided for @movedToTrashCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 document moved to trash} other{{count} documents moved to trash}}'**
+  String movedToTrashCount(int count);
+
+  /// No description provided for @undoDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo'**
+  String get undoDelete;
+
+  /// No description provided for @trashHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Documents stay here for {days} days, then they are deleted for good.'**
+  String trashHint(int days);
+
+  /// No description provided for @trashEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'The trash is empty'**
+  String get trashEmpty;
+
+  /// No description provided for @trashDaysLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'{days, plural, =0{Deleted for good soon} =1{1 day left} other{{days} days left}}'**
+  String trashDaysLeft(int days);
+
+  /// No description provided for @trashRestored.
+  ///
+  /// In en, this message translates to:
+  /// **'Document restored'**
+  String get trashRestored;
+
+  /// No description provided for @deleteForever.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete forever'**
+  String get deleteForever;
+
+  /// No description provided for @emptyTrash.
+  ///
+  /// In en, this message translates to:
+  /// **'Empty trash'**
+  String get emptyTrash;
+
+  /// No description provided for @emptyTrashTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Empty the trash?'**
+  String get emptyTrashTitle;
+
+  /// No description provided for @emptyTrashBody.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 document will be deleted permanently.} other{{count} documents will be deleted permanently.}} This cannot be undone.'**
+  String emptyTrashBody(int count);
+
+  /// No description provided for @trashEmptied.
+  ///
+  /// In en, this message translates to:
+  /// **'Trash emptied'**
+  String get trashEmptied;
+
   /// No description provided for @share.
   ///
   /// In en, this message translates to:
@@ -1183,24 +1261,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Tap documents to select them. Merge joins them in the order you tapped.'**
   String get selectionHint;
-
-  /// No description provided for @deleteSelectedTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, =1{Delete 1 document?} other{Delete {count} documents?}}'**
-  String deleteSelectedTitle(int count);
-
-  /// No description provided for @deleteSelectedBody.
-  ///
-  /// In en, this message translates to:
-  /// **'They will be deleted permanently.'**
-  String get deleteSelectedBody;
-
-  /// No description provided for @deletedCount.
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, =1{1 document deleted} other{{count} documents deleted}}'**
-  String deletedCount(int count);
 
   /// No description provided for @protectWithPassword.
   ///

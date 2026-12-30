@@ -171,7 +171,18 @@ class BackupService {
     final staging = Directory(p.join(_paths.backupDir.path, 'restore_${DateTime.now().microsecondsSinceEpoch}'));
     try {
       await staging.create(recursive: true);
-      final existing = {for (final d in await _db.allDocuments()) d.id};
+      final local = await _db.allDocuments(includeTrashed: true);
+      final existing = {for (final d in local) d.id};
+      // A document of the backup that lies in the trash here is simply
+      // taken out of the trash again: its files are still on the phone.
+      final inTrash = {
+        for (final d in local)
+          if (d.deletedAt != null) d.id,
+      };
+      final fromTrash = [
+        for (final d in manifest.documents)
+          if (inTrash.contains(d.id)) d.id,
+      ];
       final toAdd = [
         for (final d in manifest.documents)
           if (!existing.contains(d.id)) d,
@@ -191,7 +202,8 @@ class BackupService {
         }
       }
 
-      var added = 0;
+      await _db.restoreFromTrash(fromTrash);
+      var added = fromTrash.length;
       for (var i = 0; i < toAdd.length; i++) {
         final doc = toAdd[i];
         final from = Directory(p.join(staging.path, BackupManifest.libraryFolder, doc.id));

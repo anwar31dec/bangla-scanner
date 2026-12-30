@@ -20,7 +20,7 @@ Future<void> _insert(AppDatabase db, String id, String name, DateTime created) =
     );
 
 void main() {
-  testWidgets('recent list, search and delete with confirmation', (tester) async {
+  testWidgets('recent list, search, delete with undo, and the trash', (tester) async {
     final (app, db, _) = await buildTestApp(prefs: {'settings.language': 'en'});
     addTearDown(db.close);
     // Tall enough for both recent documents below the home actions.
@@ -47,25 +47,65 @@ void main() {
     expect(find.text('Birth certificate'), findsOneWidget);
     expect(find.textContaining('2 pages'), findsOneWidget);
 
-    // Delete it through the menu; cancel first, then confirm.
-    await tester.tap(find.byIcon(Icons.more_vert));
+    // Taps [finder], then gives the database real time to answer.
+    Future<void> tapAndWait(Finder finder) async {
+      await tester.tap(finder);
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> deleteFromMenu() async {
+      await tester.tap(find.byIcon(Icons.more_vert));
+      await tester.pumpAndSettle();
+      await tapAndWait(find.text('Delete'));
+    }
+
+    // Deleting asks nothing: the document goes to the trash, with an undo.
+    await deleteFromMenu();
+    expect(find.text('Delete document?'), findsNothing);
+    expect(find.text('Birth certificate'), findsNothing);
+    expect(find.text('No document found with this name or text.'), findsOneWidget);
+    expect(find.text('Moved to trash'), findsOneWidget);
+    expect((await tester.runAsync(() => db.getDocument('b')))!.deletedAt, isNotNull);
+
+    await tapAndWait(find.text('Undo'));
+    expect(find.text('Birth certificate'), findsOneWidget);
+    expect((await tester.runAsync(() => db.getDocument('b')))!.deletedAt, isNull);
+
+    // Delete it again and find it in the trash.
+    await deleteFromMenu();
+    await tester.tap(find.byTooltip('Trash'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Delete'));
+    expect(find.text('Trash'), findsOneWidget);
+    expect(find.text('Birth certificate'), findsOneWidget);
+    expect(find.text('Bank statement'), findsNothing);
+    expect(find.text('30 days left'), findsOneWidget);
+    expect(find.textContaining('stay here for 30 days'), findsOneWidget);
+
+    // Put it back: the trash is empty, the library has it again.
+    await tapAndWait(find.byTooltip('Restore'));
+    expect(find.text('The trash is empty'), findsOneWidget);
+    expect(find.text('Empty trash'), findsNothing);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('Birth certificate'), findsOneWidget);
+
+    // Third time: delete it for good from the trash, after a confirmation.
+    await deleteFromMenu();
+    await tester.tap(find.byTooltip('Trash'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Delete forever'));
     await tester.pumpAndSettle();
     expect(find.text('Delete document?'), findsOneWidget);
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
     expect(find.text('Birth certificate'), findsOneWidget);
-
-    await tester.tap(find.byIcon(Icons.more_vert));
+    await tester.tap(find.byTooltip('Delete forever'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Delete'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
-    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
-    await tester.pumpAndSettle();
-    expect(find.text('Birth certificate'), findsNothing);
-    expect(find.text('No document found with this name or text.'), findsOneWidget);
+    await tapAndWait(find.widgetWithText(FilledButton, 'Delete forever'));
+    expect(find.text('The trash is empty'), findsOneWidget);
+    expect(await tester.runAsync(() => db.getDocument('b')), isNull);
+    expect(await tester.runAsync(() => db.getDocument('a')), isNotNull);
     await unmountApp(tester);
   });
 

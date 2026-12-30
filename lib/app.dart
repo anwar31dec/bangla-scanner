@@ -9,6 +9,7 @@ import 'core/router/app_router.dart';
 import 'core/theme/app_theme.dart';
 import 'core/update/app_update_service.dart';
 import 'features/intents/application/intent_handler.dart';
+import 'features/library/data/document_repository.dart';
 import 'features/lock/application/lock_controller.dart';
 import 'features/lock/presentation/lock_screen.dart';
 import 'features/settings/application/settings_controller.dart';
@@ -31,6 +32,10 @@ class _BanglaScannerAppState extends ConsumerState<BanglaScannerApp> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       unawaited(ref.read(appUpdateServiceProvider).checkAndUpdate());
+      // Documents that have been in the trash for 30 days go for good.
+      unawaited(
+        ref.read(documentRepositoryProvider.future).then((repo) => repo.purgeExpiredTrash()).then((_) {}, onError: (_) {}),
+      );
     });
   }
 

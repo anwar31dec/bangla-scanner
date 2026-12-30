@@ -151,6 +151,17 @@ class $DocumentsTable extends Documents
     ),
     defaultValue: const Constant(false),
   );
+  static const VerificationMeta _deletedAtMeta = const VerificationMeta(
+    'deletedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> deletedAt = GeneratedColumn<DateTime>(
+    'deleted_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -165,6 +176,7 @@ class $DocumentsTable extends Documents
     folderId,
     isProtected,
     hasText,
+    deletedAt,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -258,6 +270,12 @@ class $DocumentsTable extends Documents
         hasText.isAcceptableOrUnknown(data['has_text']!, _hasTextMeta),
       );
     }
+    if (data.containsKey('deleted_at')) {
+      context.handle(
+        _deletedAtMeta,
+        deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta),
+      );
+    }
     return context;
   }
 
@@ -317,6 +335,10 @@ class $DocumentsTable extends Documents
         DriftSqlType.bool,
         data['${effectivePrefix}has_text'],
       )!,
+      deletedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}deleted_at'],
+      ),
     );
   }
 
@@ -356,6 +378,11 @@ class DocumentRow extends DataClass implements Insertable<DocumentRow> {
   /// True when OCR text is stored for the document (see [PageTexts]), so the
   /// library search looks inside it and a PDF carries a text layer.
   final bool hasText;
+
+  /// When the document was moved to the trash; null while it is in the
+  /// library. A trashed document keeps its files and text until it is
+  /// restored or deleted for good.
+  final DateTime? deletedAt;
   const DocumentRow({
     required this.id,
     required this.name,
@@ -369,6 +396,7 @@ class DocumentRow extends DataClass implements Insertable<DocumentRow> {
     this.folderId,
     required this.isProtected,
     required this.hasText,
+    this.deletedAt,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -391,6 +419,9 @@ class DocumentRow extends DataClass implements Insertable<DocumentRow> {
     }
     map['is_protected'] = Variable<bool>(isProtected);
     map['has_text'] = Variable<bool>(hasText);
+    if (!nullToAbsent || deletedAt != null) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt);
+    }
     return map;
   }
 
@@ -410,6 +441,9 @@ class DocumentRow extends DataClass implements Insertable<DocumentRow> {
           : Value(folderId),
       isProtected: Value(isProtected),
       hasText: Value(hasText),
+      deletedAt: deletedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deletedAt),
     );
   }
 
@@ -433,6 +467,7 @@ class DocumentRow extends DataClass implements Insertable<DocumentRow> {
       folderId: serializer.fromJson<String?>(json['folderId']),
       isProtected: serializer.fromJson<bool>(json['isProtected']),
       hasText: serializer.fromJson<bool>(json['hasText']),
+      deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
     );
   }
   @override
@@ -453,6 +488,7 @@ class DocumentRow extends DataClass implements Insertable<DocumentRow> {
       'folderId': serializer.toJson<String?>(folderId),
       'isProtected': serializer.toJson<bool>(isProtected),
       'hasText': serializer.toJson<bool>(hasText),
+      'deletedAt': serializer.toJson<DateTime?>(deletedAt),
     };
   }
 
@@ -469,6 +505,7 @@ class DocumentRow extends DataClass implements Insertable<DocumentRow> {
     Value<String?> folderId = const Value.absent(),
     bool? isProtected,
     bool? hasText,
+    Value<DateTime?> deletedAt = const Value.absent(),
   }) => DocumentRow(
     id: id ?? this.id,
     name: name ?? this.name,
@@ -482,6 +519,7 @@ class DocumentRow extends DataClass implements Insertable<DocumentRow> {
     folderId: folderId.present ? folderId.value : this.folderId,
     isProtected: isProtected ?? this.isProtected,
     hasText: hasText ?? this.hasText,
+    deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
   );
   DocumentRow copyWithCompanion(DocumentsCompanion data) {
     return DocumentRow(
@@ -501,6 +539,7 @@ class DocumentRow extends DataClass implements Insertable<DocumentRow> {
           ? data.isProtected.value
           : this.isProtected,
       hasText: data.hasText.present ? data.hasText.value : this.hasText,
+      deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
     );
   }
 
@@ -518,7 +557,8 @@ class DocumentRow extends DataClass implements Insertable<DocumentRow> {
           ..write('isFavorite: $isFavorite, ')
           ..write('folderId: $folderId, ')
           ..write('isProtected: $isProtected, ')
-          ..write('hasText: $hasText')
+          ..write('hasText: $hasText, ')
+          ..write('deletedAt: $deletedAt')
           ..write(')'))
         .toString();
   }
@@ -537,6 +577,7 @@ class DocumentRow extends DataClass implements Insertable<DocumentRow> {
     folderId,
     isProtected,
     hasText,
+    deletedAt,
   );
   @override
   bool operator ==(Object other) =>
@@ -553,7 +594,8 @@ class DocumentRow extends DataClass implements Insertable<DocumentRow> {
           other.isFavorite == this.isFavorite &&
           other.folderId == this.folderId &&
           other.isProtected == this.isProtected &&
-          other.hasText == this.hasText);
+          other.hasText == this.hasText &&
+          other.deletedAt == this.deletedAt);
 }
 
 class DocumentsCompanion extends UpdateCompanion<DocumentRow> {
@@ -569,6 +611,7 @@ class DocumentsCompanion extends UpdateCompanion<DocumentRow> {
   final Value<String?> folderId;
   final Value<bool> isProtected;
   final Value<bool> hasText;
+  final Value<DateTime?> deletedAt;
   final Value<int> rowid;
   const DocumentsCompanion({
     this.id = const Value.absent(),
@@ -583,6 +626,7 @@ class DocumentsCompanion extends UpdateCompanion<DocumentRow> {
     this.folderId = const Value.absent(),
     this.isProtected = const Value.absent(),
     this.hasText = const Value.absent(),
+    this.deletedAt = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   DocumentsCompanion.insert({
@@ -598,6 +642,7 @@ class DocumentsCompanion extends UpdateCompanion<DocumentRow> {
     this.folderId = const Value.absent(),
     this.isProtected = const Value.absent(),
     this.hasText = const Value.absent(),
+    this.deletedAt = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        name = Value(name),
@@ -620,6 +665,7 @@ class DocumentsCompanion extends UpdateCompanion<DocumentRow> {
     Expression<String>? folderId,
     Expression<bool>? isProtected,
     Expression<bool>? hasText,
+    Expression<DateTime>? deletedAt,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -635,6 +681,7 @@ class DocumentsCompanion extends UpdateCompanion<DocumentRow> {
       if (folderId != null) 'folder_id': folderId,
       if (isProtected != null) 'is_protected': isProtected,
       if (hasText != null) 'has_text': hasText,
+      if (deletedAt != null) 'deleted_at': deletedAt,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -652,6 +699,7 @@ class DocumentsCompanion extends UpdateCompanion<DocumentRow> {
     Value<String?>? folderId,
     Value<bool>? isProtected,
     Value<bool>? hasText,
+    Value<DateTime?>? deletedAt,
     Value<int>? rowid,
   }) {
     return DocumentsCompanion(
@@ -667,6 +715,7 @@ class DocumentsCompanion extends UpdateCompanion<DocumentRow> {
       folderId: folderId ?? this.folderId,
       isProtected: isProtected ?? this.isProtected,
       hasText: hasText ?? this.hasText,
+      deletedAt: deletedAt ?? this.deletedAt,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -712,6 +761,9 @@ class DocumentsCompanion extends UpdateCompanion<DocumentRow> {
     if (hasText.present) {
       map['has_text'] = Variable<bool>(hasText.value);
     }
+    if (deletedAt.present) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -733,6 +785,7 @@ class DocumentsCompanion extends UpdateCompanion<DocumentRow> {
           ..write('folderId: $folderId, ')
           ..write('isProtected: $isProtected, ')
           ..write('hasText: $hasText, ')
+          ..write('deletedAt: $deletedAt, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -1407,6 +1460,7 @@ typedef $$DocumentsTableCreateCompanionBuilder =
       Value<String?> folderId,
       Value<bool> isProtected,
       Value<bool> hasText,
+      Value<DateTime?> deletedAt,
       Value<int> rowid,
     });
 typedef $$DocumentsTableUpdateCompanionBuilder =
@@ -1423,6 +1477,7 @@ typedef $$DocumentsTableUpdateCompanionBuilder =
       Value<String?> folderId,
       Value<bool> isProtected,
       Value<bool> hasText,
+      Value<DateTime?> deletedAt,
       Value<int> rowid,
     });
 
@@ -1495,6 +1550,11 @@ class $$DocumentsTableFilterComposer
     column: $table.hasText,
     builder: (column) => ColumnFilters(column),
   );
+
+  ColumnFilters<DateTime> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnFilters(column),
+  );
 }
 
 class $$DocumentsTableOrderingComposer
@@ -1565,6 +1625,11 @@ class $$DocumentsTableOrderingComposer
     column: $table.hasText,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<DateTime> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$DocumentsTableAnnotationComposer
@@ -1615,6 +1680,9 @@ class $$DocumentsTableAnnotationComposer
 
   GeneratedColumn<bool> get hasText =>
       $composableBuilder(column: $table.hasText, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get deletedAt =>
+      $composableBuilder(column: $table.deletedAt, builder: (column) => column);
 }
 
 class $$DocumentsTableTableManager
@@ -1660,6 +1728,7 @@ class $$DocumentsTableTableManager
                 Value<String?> folderId = const Value.absent(),
                 Value<bool> isProtected = const Value.absent(),
                 Value<bool> hasText = const Value.absent(),
+                Value<DateTime?> deletedAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => DocumentsCompanion(
                 id: id,
@@ -1674,6 +1743,7 @@ class $$DocumentsTableTableManager
                 folderId: folderId,
                 isProtected: isProtected,
                 hasText: hasText,
+                deletedAt: deletedAt,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -1690,6 +1760,7 @@ class $$DocumentsTableTableManager
                 Value<String?> folderId = const Value.absent(),
                 Value<bool> isProtected = const Value.absent(),
                 Value<bool> hasText = const Value.absent(),
+                Value<DateTime?> deletedAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => DocumentsCompanion.insert(
                 id: id,
@@ -1704,6 +1775,7 @@ class $$DocumentsTableTableManager
                 folderId: folderId,
                 isProtected: isProtected,
                 hasText: hasText,
+                deletedAt: deletedAt,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

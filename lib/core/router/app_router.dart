@@ -10,6 +10,7 @@ import '../../features/id_card/presentation/id_card_screen.dart';
 import '../../features/library/presentation/document_screen.dart';
 import '../../features/library/presentation/library_screen.dart';
 import '../../features/library/presentation/pages_screen.dart';
+import '../../features/library/presentation/trash_screen.dart';
 import '../../features/ocr/presentation/ocr_screen.dart';
 import '../../features/settings/presentation/settings_screen.dart';
 
@@ -20,6 +21,7 @@ abstract final class Routes {
   static const backup = '/settings/backup';
   static const editor = '/editor';
   static const library = '/library';
+  static const trash = '/library/trash';
   static const idCard = '/id-card';
   static const document = '/document/:id';
 
@@ -41,7 +43,11 @@ final routerProvider = Provider<GoRouter>((ref) {
     routes: [
       GoRoute(path: Routes.home, builder: (context, state) => const HomeScreen()),
       GoRoute(path: Routes.idCard, builder: (context, state) => const IdCardScreen()),
-      GoRoute(path: Routes.library, builder: (context, state) => const LibraryScreen()),
+      GoRoute(
+        path: Routes.library,
+        builder: (context, state) => const LibraryScreen(),
+        routes: [GoRoute(path: 'trash', builder: (context, state) => const TrashScreen())],
+      ),
       GoRoute(
         path: Routes.settings,
         builder: (context, state) => const SettingsScreen(),

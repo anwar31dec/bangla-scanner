@@ -36,6 +36,11 @@ class Documents extends Table {
   /// library search looks inside it and a PDF carries a text layer.
   BoolColumn get hasText => boolean().withDefault(const Constant(false))();
 
+  /// When the document was moved to the trash; null while it is in the
+  /// library. A trashed document keeps its files and text until it is
+  /// restored or deleted for good.
+  DateTimeColumn get deletedAt => dateTime().nullable()();
+
   @override
   Set<Column> get primaryKey => {id};
 }
@@ -112,7 +117,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor]) : super(executor ?? driftDatabase(name: 'bangla_scanner'));
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -128,6 +133,9 @@ class AppDatabase extends _$AppDatabase {
             await m.addColumn(documents, documents.hasText);
             await m.createTable(pageTexts);
           }
+          if (from < 4) {
+            await m.addColumn(documents, documents.deletedAt);
+          }
         },
       );
 
@@ -137,16 +145,16 @@ class AppDatabase extends _$AppDatabase {
     return '%${escaped.toLowerCase()}%';
   }
 
-  /// Live list of documents, optionally filtered by [search] (case
-  /// insensitive, matches anywhere in the name or in the recognized text
-  /// of a page) and [filter].
+  /// Live list of the documents in the library (not those in the trash),
+  /// optionally filtered by [search] (case insensitive, matches anywhere in
+  /// the name or in the recognized text of a page) and [filter].
   Stream<List<DocumentRow>> watchDocuments({
     String search = '',
     DocumentSort sort = DocumentSort.newest,
     LibraryFilter filter = LibraryFilter.all,
     int? limit,
   }) {
-    final query = select(documents);
+    final query = select(documents)..where((d) => d.deletedAt.isNull());
     final term = search.trim();
     if (term.isNotEmpty) {
       final pattern = _likePattern(term);
@@ -187,9 +195,39 @@ class AppDatabase extends _$AppDatabase {
   Future<DocumentRow?> getDocument(String id) =>
       (select(documents)..where((d) => d.id.equals(id))).getSingleOrNull();
 
-  /// Every document, oldest first (backup order).
-  Future<List<DocumentRow>> allDocuments() =>
-      (select(documents)..orderBy([(d) => OrderingTerm.asc(d.createdAt), (d) => OrderingTerm.asc(d.rowId)])).get();
+  /// Every document of the library, oldest first (backup order); with
+  /// [includeTrashed] those in the trash as well.
+  Future<List<DocumentRow>> allDocuments({bool includeTrashed = false}) {
+    final query = select(documents);
+    if (!includeTrashed) query.where((d) => d.deletedAt.isNull());
+    query.orderBy([(d) => OrderingTerm.asc(d.createdAt), (d) => OrderingTerm.asc(d.rowId)]);
+    return query.get();
+  }
+
+  // Trash ---------------------------------------------------------------------
+
+  /// The documents in the trash, the last deleted first, live.
+  Stream<List<DocumentRow>> watchTrash() =>
+      (select(documents)
+            ..where((d) => d.deletedAt.isNotNull())
+            ..orderBy([(d) => OrderingTerm.desc(d.deletedAt), (d) => OrderingTerm.desc(d.rowId)]))
+          .watch();
+
+  /// Moves [ids] to the trash, stamped with [at].
+  Future<void> moveToTrash(List<String> ids, DateTime at) =>
+      (update(documents)..where((d) => d.id.isIn(ids) & d.deletedAt.isNull()))
+          .write(DocumentsCompanion(deletedAt: Value(at)));
+
+  /// Puts [ids] back into the library.
+  Future<void> restoreFromTrash(List<String> ids) =>
+      (update(documents)..where((d) => d.id.isIn(ids))).write(const DocumentsCompanion(deletedAt: Value(null)));
+
+  /// Documents in the trash, optionally only those deleted before [before].
+  Future<List<DocumentRow>> trashedDocuments({DateTime? before}) {
+    final query = select(documents)..where((d) => d.deletedAt.isNotNull());
+    if (before != null) query.where((d) => d.deletedAt.isSmallerThanValue(before));
+    return query.get();
+  }
 
   Future<List<FolderRow>> allFolders() => select(folders).get();
 
@@ -277,7 +315,7 @@ class AppDatabase extends _$AppDatabase {
     final count = documents.id.count();
     final query = selectOnly(documents)
       ..addColumns([documents.folderId, count])
-      ..where(documents.folderId.isNotNull())
+      ..where(documents.folderId.isNotNull() & documents.deletedAt.isNull())
       ..groupBy([documents.folderId]);
     return query.watch().map((rows) => {for (final r in rows) r.read(documents.folderId)!: r.read(count) ?? 0});
   }

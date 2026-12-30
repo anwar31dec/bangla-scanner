@@ -93,6 +93,43 @@ class DocumentRepository {
 
   Future<void> moveToFolder(List<String> ids, String? folderId) => _db.moveToFolder(ids, folderId);
 
+  // Trash -------------------------------------------------------------------
+
+  /// How long a document stays in the trash before it is deleted for good.
+  static const trashRetention = Duration(days: 30);
+
+  /// Moves [docs] to the trash. They leave the library, the search and the
+  /// backups, but keep their files, so [restoreFromTrash] brings them back
+  /// exactly as they were.
+  Future<void> moveToTrash(Iterable<DocumentRow> docs, {DateTime? now}) =>
+      _db.moveToTrash([for (final d in docs) d.id], now ?? DateTime.now());
+
+  Future<void> restoreFromTrash(Iterable<String> ids) => _db.restoreFromTrash(ids.toList());
+
+  /// The documents in the trash, the last deleted first.
+  Stream<List<DocumentRow>> watchTrash() => _db.watchTrash();
+
+  /// Days until a trashed document is deleted for good (at least 0).
+  static int daysLeftInTrash(DocumentRow doc, {DateTime? now}) {
+    final deletedAt = doc.deletedAt;
+    if (deletedAt == null) return trashRetention.inDays;
+    final left = deletedAt.add(trashRetention).difference(now ?? DateTime.now());
+    return left.isNegative ? 0 : (left.inHours / 24).ceil();
+  }
+
+  /// Deletes for good what has been in the trash longer than
+  /// [trashRetention]. Returns how many documents went. Run at start-up.
+  Future<int> purgeExpiredTrash({DateTime? now}) async {
+    final expired = await _db.trashedDocuments(before: (now ?? DateTime.now()).subtract(trashRetention));
+    await deleteAll(expired);
+    return expired.length;
+  }
+
+  /// Deletes everything in the trash for good.
+  Future<void> emptyTrash() async => deleteAll(await _db.trashedDocuments());
+
+  /// Deletes [doc] for good: its row, its text and its files. The UI moves
+  /// documents to the trash first (see [moveToTrash]).
   Future<void> delete(DocumentRow doc) async {
     await _db.deleteDocument(doc.id);
     final dir = dirOf(doc);

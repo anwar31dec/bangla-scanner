@@ -359,6 +359,89 @@ class AppLocalizationsBn extends AppLocalizations {
   String get deleted => 'ডকুমেন্ট মুছে ফেলা হয়েছে';
 
   @override
+  String get trashTitle => 'ট্র্যাশ';
+
+  @override
+  String get movedToTrash => 'ট্র্যাশে সরানো হয়েছে';
+
+  @override
+  String movedToTrashCount(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countStringটি ডকুমেন্ট ট্র্যাশে সরানো হয়েছে',
+      one: '১টি ডকুমেন্ট ট্র্যাশে সরানো হয়েছে',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get undoDelete => 'ফিরিয়ে আনুন';
+
+  @override
+  String trashHint(int days) {
+    final intl.NumberFormat daysNumberFormat = intl.NumberFormat.decimalPattern(
+      localeName,
+    );
+    final String daysString = daysNumberFormat.format(days);
+
+    return 'ডকুমেন্ট এখানে $daysString দিন থাকে, তারপর স্থায়ীভাবে মুছে যায়।';
+  }
+
+  @override
+  String get trashEmpty => 'ট্র্যাশ খালি';
+
+  @override
+  String trashDaysLeft(int days) {
+    final intl.NumberFormat daysNumberFormat = intl.NumberFormat.decimalPattern(
+      localeName,
+    );
+    final String daysString = daysNumberFormat.format(days);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: 'আর $daysString দিন বাকি',
+      zero: 'শিগগিরই স্থায়ীভাবে মুছে যাবে',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get trashRestored => 'ডকুমেন্ট ফিরিয়ে আনা হয়েছে';
+
+  @override
+  String get deleteForever => 'স্থায়ীভাবে মুছুন';
+
+  @override
+  String get emptyTrash => 'ট্র্যাশ খালি করুন';
+
+  @override
+  String get emptyTrashTitle => 'ট্র্যাশ খালি করবেন?';
+
+  @override
+  String emptyTrashBody(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countStringটি ডকুমেন্ট স্থায়ীভাবে মুছে যাবে।',
+      one: '১টি ডকুমেন্ট স্থায়ীভাবে মুছে যাবে।',
+    );
+    return '$_temp0 এটি আর ফেরানো যাবে না।';
+  }
+
+  @override
+  String get trashEmptied => 'ট্র্যাশ খালি করা হয়েছে';
+
+  @override
   String get share => 'শেয়ার';
 
   @override
@@ -664,39 +747,6 @@ class AppLocalizationsBn extends AppLocalizations {
   @override
   String get selectionHint =>
       'ডকুমেন্টে ট্যাপ করে নির্বাচন করুন। একত্র করলে যে ক্রমে ট্যাপ করেছেন সেই ক্রমে জোড়া লাগবে।';
-
-  @override
-  String deleteSelectedTitle(int count) {
-    final intl.NumberFormat countNumberFormat =
-        intl.NumberFormat.decimalPattern(localeName);
-    final String countString = countNumberFormat.format(count);
-
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$countStringটি ডকুমেন্ট মুছবেন?',
-      one: '১টি ডকুমেন্ট মুছবেন?',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get deleteSelectedBody => 'এগুলো স্থায়ীভাবে মুছে যাবে।';
-
-  @override
-  String deletedCount(int count) {
-    final intl.NumberFormat countNumberFormat =
-        intl.NumberFormat.decimalPattern(localeName);
-    final String countString = countNumberFormat.format(count);
-
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$countStringটি ডকুমেন্ট মুছে ফেলা হয়েছে',
-      one: '১টি ডকুমেন্ট মুছে ফেলা হয়েছে',
-    );
-    return '$_temp0';
-  }
 
   @override
   String get protectWithPassword => 'পাসওয়ার্ড দিয়ে সুরক্ষিত করুন';

@@ -185,6 +185,29 @@ void main() {
     expect(await repo.isIntact(docs.firstWhere((d) => d.id == b.id)), isTrue);
   });
 
+  test('the trash stays out of a backup, and a restore takes a document out of it', () async {
+    final a = await saveDoc('Alpha');
+    final b = await saveDoc('Beta');
+    final full = await backup.createBackup();
+    final fullCopy = File(p.join(root.path, 'full.zip'))..writeAsBytesSync(full.readAsBytesSync());
+
+    await repo.moveToTrash([b]);
+    final zip = await backup.createBackup();
+    final manifest = await backup.inspect(zip.path);
+    expect(manifest.documents.map((d) => d.id), [a.id]);
+    expect(ZipDecoder().decodeBytes(zip.readAsBytesSync()).files.any((f) => f.name.contains(b.id)), isFalse);
+
+    // Beta is in the backup made earlier and in the trash here: restoring
+    // brings it back to the library with the files it still has.
+    final summary = await backup.restore(fullCopy.path);
+    expect(summary.added, 1);
+    expect(summary.skipped, 1);
+    final restored = (await repo.get(b.id))!;
+    expect(restored.deletedAt, isNull);
+    expect(await repo.isIntact(restored), isTrue);
+    expect((await repo.watchTrash().first), isEmpty);
+  });
+
   group('with a password', () {
     const password = 'correct horse';
 

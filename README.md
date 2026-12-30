@@ -21,7 +21,7 @@ without an internet connection.
 | Sign & stamp | Draw a signature once (saved as a transparent PNG), place it on any page by dragging, pinching to resize and rotating; date stamp and rubber-stamp texts (Attested, True copy, Original seen, Paid, Received, custom) in blue, red or black. The stamp is burnt into the page together with its rotation and filter |
 | Filters | Original, Auto color (white paper, shadows removed), Grayscale, Black & White (adaptive threshold), Whiteboard, Light text. Picked from live thumbnails of the page. **Adjust**: filter strength, brightness and contrast sliders |
 | Save | PDF or JPEG; quality Low / Medium / High; PDF page size *Fit to scan* (page shaped like the scan) or A4 / Letter / Legal (scan fitted on real paper); optional **PDF open password** (AES-128, standard security handler, see below); default name `Doc-dd-MM-yyyy-HH-mm-ss` |
-| Library | Thumbnail, name, pages, date, size; search, sort, rename, delete; **folders** (chips row, long-press a folder to rename/delete), **favourites**; multi-select to share, move, star, delete or merge several documents; metadata in drift |
+| Library | Thumbnail, name, pages, date, size; search, sort, rename, delete; **folders** (chips row, long-press a folder to rename/delete), **favourites**; multi-select to share, move, star, delete or merge several documents; **trash**: a deleted document can be brought back with "Undo" or from Library → Trash for 30 days, then it is deleted for good; metadata in drift |
 | Document viewer | Swipe pages, pinch and double-tap to zoom (paging pauses while zoomed), thumbnail strip; **reorder or remove pages** of a saved document without re-processing (JPEGs are moved, the PDF is rebuilt) |
 | Share / save copy | `share_plus`; Downloads/Bangla Scanner on Android, Files picker on iOS |
 | OCR | Bangla: Tesseract `ben`; English: ML Kit; Both: Tesseract `ben+eng`; editable result, copy/share/.txt. The recognized text (with the position of every word) is kept with the document: the library search then finds documents by the words inside them (with an excerpt of the hit), and a PDF is rebuilt with an **invisible text layer** so it is searchable, and its text selectable, in any PDF viewer |
@@ -81,9 +81,10 @@ flutter test
 ```
 
 The drift code (`lib/core/storage/app_database.g.dart`) is committed. The
-schema is at version 3 (v2 added folders, favourites and the protected flag;
+schema is at version 4 (v2 added folders, favourites and the protected flag;
 v3 added the `page_texts` table of recognized text + word boxes and the
-`has_text` flag, see `AppDatabase.migration`). After changing the database
+`has_text` flag; v4 added `deleted_at` for the trash, see
+`AppDatabase.migration`). After changing the database
 schema, bump `schemaVersion`, add a migration step and regenerate:
 
 ```bash
@@ -216,6 +217,17 @@ password itself is never stored (`isProtected` only flags the document, and
 re-saving or reordering pages asks for it again). The page JPEGs inside the
 app folder are not encrypted; the app lock covers them.
 
+## Trash
+
+Deleting sets `documents.deleted_at`; the files and the recognized text stay
+where they are. Every library query (`watchDocuments`, folder counts, the
+backup) skips trashed rows, so a document in the trash is invisible until
+`restoreFromTrash` clears the date. `DocumentRepository.purgeExpiredTrash`
+runs at every app start and deletes for good what has been in the trash for
+`trashRetention` (30 days); "Delete forever" and "Empty trash" do the same
+on request. There is no confirmation when a document is moved to the trash
+(the snackbar offers "Undo"); deleting for good always asks.
+
 ## Backup format
 
 A backup is a plain zip (`BanglaScanner-Backup-dd-MM-yyyy-HH-mm.zip`) with
@@ -231,7 +243,9 @@ Restore is additive: documents whose id is already in the library are left
 untouched, everything else is unpacked into a staging folder, checked
 (pages or PDF present, entry names may not leave `library/`) and moved into
 place. Folders are restored by id, so a document keeps its folder. The PIN
-and settings are not part of the backup.
+and settings are not part of the backup, and neither is the trash. A
+document of the backup that lies in the trash on the phone is taken out of
+the trash again.
 
 ### Backup password
 

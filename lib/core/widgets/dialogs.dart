@@ -184,10 +184,19 @@ class _PasswordDialogState extends State<_PasswordDialog> {
 }
 
 /// Shows a short message at the bottom of the screen.
-void showSnack(BuildContext context, String message) {
-  ScaffoldMessenger.of(context)
+void showSnack(BuildContext context, String message) => showSnackOn(ScaffoldMessenger.of(context), message);
+
+/// Like [showSnack] for a messenger looked up earlier (the screen that
+/// asked may be gone by now), optionally with one action such as "Undo".
+void showSnackOn(ScaffoldMessengerState messenger, String message, {String? actionLabel, VoidCallback? onAction}) {
+  messenger
     ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: Text(message)));
+    ..showSnackBar(
+      SnackBar(
+        content: Text(message),
+        action: actionLabel == null || onAction == null ? null : SnackBarAction(label: actionLabel, onPressed: onAction),
+      ),
+    );
 }
 
 /// Shows a localized message for any error.

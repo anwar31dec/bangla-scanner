@@ -360,6 +360,90 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deleted => 'Document deleted';
 
   @override
+  String get trashTitle => 'Trash';
+
+  @override
+  String get movedToTrash => 'Moved to trash';
+
+  @override
+  String movedToTrashCount(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countString documents moved to trash',
+      one: '1 document moved to trash',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get undoDelete => 'Undo';
+
+  @override
+  String trashHint(int days) {
+    final intl.NumberFormat daysNumberFormat = intl.NumberFormat.decimalPattern(
+      localeName,
+    );
+    final String daysString = daysNumberFormat.format(days);
+
+    return 'Documents stay here for $daysString days, then they are deleted for good.';
+  }
+
+  @override
+  String get trashEmpty => 'The trash is empty';
+
+  @override
+  String trashDaysLeft(int days) {
+    final intl.NumberFormat daysNumberFormat = intl.NumberFormat.decimalPattern(
+      localeName,
+    );
+    final String daysString = daysNumberFormat.format(days);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: '$daysString days left',
+      one: '1 day left',
+      zero: 'Deleted for good soon',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get trashRestored => 'Document restored';
+
+  @override
+  String get deleteForever => 'Delete forever';
+
+  @override
+  String get emptyTrash => 'Empty trash';
+
+  @override
+  String get emptyTrashTitle => 'Empty the trash?';
+
+  @override
+  String emptyTrashBody(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countString documents will be deleted permanently.',
+      one: '1 document will be deleted permanently.',
+    );
+    return '$_temp0 This cannot be undone.';
+  }
+
+  @override
+  String get trashEmptied => 'Trash emptied';
+
+  @override
   String get share => 'Share';
 
   @override
@@ -667,39 +751,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get selectionHint =>
       'Tap documents to select them. Merge joins them in the order you tapped.';
-
-  @override
-  String deleteSelectedTitle(int count) {
-    final intl.NumberFormat countNumberFormat =
-        intl.NumberFormat.decimalPattern(localeName);
-    final String countString = countNumberFormat.format(count);
-
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: 'Delete $countString documents?',
-      one: 'Delete 1 document?',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get deleteSelectedBody => 'They will be deleted permanently.';
-
-  @override
-  String deletedCount(int count) {
-    final intl.NumberFormat countNumberFormat =
-        intl.NumberFormat.decimalPattern(localeName);
-    final String countString = countNumberFormat.format(count);
-
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$countString documents deleted',
-      one: '1 document deleted',
-    );
-    return '$_temp0';
-  }
 
   @override
   String get protectWithPassword => 'Protect with a password';

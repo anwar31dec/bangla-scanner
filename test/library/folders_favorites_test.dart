@@ -132,13 +132,10 @@ void main() {
     await tester.tap(find.byTooltip('Select all'));
     await tester.pumpAndSettle();
     expect(find.text('2 selected'), findsOneWidget);
-    await tester.tap(find.text('Delete'));
-    await tester.pumpAndSettle();
-    expect(find.text('Delete 2 documents?'), findsOneWidget);
-    // Deleting touches the database and the disk; pump between real waits
-    // until the screen has left selection mode.
+    // Deleting touches the database; pump between real waits until the
+    // screen has left selection mode.
     await tester.runAsync(() async {
-      await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+      await tester.tap(find.text('Delete'));
       for (var i = 0; i < 30 && find.text('2 selected').evaluate().isNotEmpty; i++) {
         await Future<void>.delayed(const Duration(milliseconds: 100));
         await tester.pump();
@@ -147,10 +144,21 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Electricity'), findsNothing);
     expect(find.text('Passport copy'), findsNothing);
-    expect(await db.getDocument('a'), isNull);
-    expect(await db.getDocument('b'), isNull);
+    expect(find.text('2 documents moved to trash'), findsOneWidget);
+    // In the trash, not gone; the folder no longer counts them.
+    expect((await tester.runAsync(() => db.getDocument('a')))!.deletedAt, isNotNull);
+    expect((await tester.runAsync(() => db.getDocument('b')))!.deletedAt, isNotNull);
     expect(find.text('2 selected'), findsNothing, reason: 'selection mode ends after deleting');
+    expect(find.text('Bills (1)'), findsNothing);
     expect(find.textContaining('Bills'), findsOneWidget, reason: 'folder $folderId stays, now empty');
+
+    // One undo brings both back.
+    await tester.tap(find.text('Undo'));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
+    await tester.pumpAndSettle();
+    expect(find.text('Electricity'), findsOneWidget);
+    expect(find.text('Passport copy'), findsOneWidget);
+    expect(find.text('Bills (1)'), findsOneWidget);
     await unmountApp(tester);
   });
 }

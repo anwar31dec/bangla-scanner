@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../core/l10n/l10n.dart';
+import '../../../core/router/app_router.dart';
 import '../../../core/storage/app_database.dart';
 import '../../../core/widgets/dialogs.dart';
 import '../../../core/widgets/empty_state.dart';
@@ -190,6 +192,11 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                           icon: const Icon(Icons.checklist),
                           onPressed: () => _startSelecting(),
                         ),
+                      IconButton(
+                        tooltip: l10n.trashTitle,
+                        icon: const Icon(Icons.auto_delete_outlined),
+                        onPressed: () => context.push(Routes.trash),
+                      ),
                       PopupMenuButton<DocumentSort>(
                         tooltip: l10n.sortBy,
                         icon: const Icon(Icons.sort),
