@@ -237,6 +237,7 @@ class _BackupOptionsDialog extends StatefulWidget {
 class _BackupOptionsDialogState extends State<_BackupOptionsDialog> {
   final _password = TextEditingController();
   final _repeat = TextEditingController();
+  final _repeatFocus = FocusNode();
   bool _protect = false;
   bool _show = false;
   String? _passwordError;
@@ -246,6 +247,7 @@ class _BackupOptionsDialogState extends State<_BackupOptionsDialog> {
   void dispose() {
     _password.dispose();
     _repeat.dispose();
+    _repeatFocus.dispose();
     super.dispose();
   }
 
@@ -293,6 +295,8 @@ class _BackupOptionsDialogState extends State<_BackupOptionsDialog> {
                 autofocus: true,
                 obscureText: !_show,
                 textInputAction: TextInputAction.next,
+                // "Next" would otherwise land on the show-password button.
+                onSubmitted: (_) => _repeatFocus.requestFocus(),
                 decoration: InputDecoration(
                   labelText: l10n.backupPassword,
                   errorText: _passwordError,
@@ -303,7 +307,9 @@ class _BackupOptionsDialogState extends State<_BackupOptionsDialog> {
               const SizedBox(height: 12),
               TextField(
                 controller: _repeat,
+                focusNode: _repeatFocus,
                 obscureText: !_show,
+                textInputAction: TextInputAction.done,
                 decoration: InputDecoration(
                   labelText: l10n.backupPasswordRepeat,
                   errorText: _repeatError,

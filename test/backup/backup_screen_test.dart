@@ -49,6 +49,12 @@ void main() {
     expect(find.textContaining('Write it down'), findsOneWidget);
 
     final create = find.widgetWithText(FilledButton, 'Create backup');
+    // "Next" on the keyboard goes on to the repeat field, not to a button.
+    await tester.showKeyboard(find.byType(TextField).first);
+    await tester.testTextInput.receiveAction(TextInputAction.next);
+    await tester.pump();
+    expect(tester.widget<TextField>(find.byType(TextField).last).focusNode!.hasFocus, isTrue);
+
     await tester.enterText(find.byType(TextField).first, 'short');
     await tester.enterText(find.byType(TextField).last, 'short');
     await tester.tap(create);

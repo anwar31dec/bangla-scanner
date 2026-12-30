@@ -189,12 +189,19 @@ void showSnack(BuildContext context, String message) => showSnackOn(ScaffoldMess
 /// Like [showSnack] for a messenger looked up earlier (the screen that
 /// asked may be gone by now), optionally with one action such as "Undo".
 void showSnackOn(ScaffoldMessengerState messenger, String message, {String? actionLabel, VoidCallback? onAction}) {
+  final hasAction = actionLabel != null && onAction != null;
   messenger
     ..hideCurrentSnackBar()
     ..showSnackBar(
       SnackBar(
         content: Text(message),
-        action: actionLabel == null || onAction == null ? null : SnackBarAction(label: actionLabel, onPressed: onAction),
+        action: hasAction ? SnackBarAction(label: actionLabel, onPressed: onAction) : null,
+        // With an action Flutter keeps a snackbar until it is swiped away;
+        // ours leaves by itself, a little later so there is time to tap.
+        persist: false,
+        duration: Duration(seconds: hasAction ? 6 : 4),
+        // Keeps a long Bangla action label on the line of the message.
+        actionOverflowThreshold: 0.5,
       ),
     );
 }

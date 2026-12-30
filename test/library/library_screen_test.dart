@@ -72,8 +72,15 @@ void main() {
     expect(find.text('Birth certificate'), findsOneWidget);
     expect((await tester.runAsync(() => db.getDocument('b')))!.deletedAt, isNull);
 
-    // Delete it again and find it in the trash.
+    // Delete it again; the message leaves by itself after a few seconds.
     await deleteFromMenu();
+    expect(find.text('Moved to trash'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 7));
+    await tester.pumpAndSettle();
+    expect(find.text('Moved to trash'), findsNothing);
+    expect(find.text('Undo'), findsNothing);
+
+    // It is in the trash.
     await tester.tap(find.byTooltip('Trash'));
     await tester.pumpAndSettle();
     expect(find.text('Trash'), findsOneWidget);

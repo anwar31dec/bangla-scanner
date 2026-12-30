@@ -54,7 +54,10 @@ class TrashScreen extends ConsumerWidget {
                           style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
                         ),
                       )
-                    : _TrashTile(doc: docs[index - 1]),
+                    : Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: _TrashTile(doc: docs[index - 1]),
+                      ),
               ),
       ),
     );
@@ -72,6 +75,7 @@ class _TrashTile extends ConsumerWidget {
     final theme = Theme.of(context);
     final locale = context.localeTag;
     final repo = ref.watch(documentRepositoryProvider).value;
+    final daysLeft = DocumentRepository.daysLeftInTrash(doc);
 
     return Card(
       clipBehavior: Clip.antiAlias,
@@ -103,7 +107,7 @@ class _TrashTile extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(doc.name, style: theme.textTheme.titleMedium, maxLines: 2, overflow: TextOverflow.ellipsis),
+                  Text(doc.name, style: theme.textTheme.titleMedium, maxLines: 1, overflow: TextOverflow.ellipsis),
                   const SizedBox(height: 4),
                   Text(
                     '${l10n.editorPages(doc.pageCount)} · ${Formatters.fileSize(doc.sizeBytes, locale)}',
@@ -111,8 +115,11 @@ class _TrashTile extends ConsumerWidget {
                     overflow: TextOverflow.ellipsis,
                   ),
                   Text(
-                    l10n.trashDaysLeft(DocumentRepository.daysLeftInTrash(doc)),
-                    style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.error),
+                    l10n.trashDaysLeft(daysLeft),
+                    // Red only when the end is near.
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: daysLeft <= 7 ? theme.colorScheme.error : theme.colorScheme.onSurfaceVariant,
+                    ),
                   ),
                 ],
               ),
